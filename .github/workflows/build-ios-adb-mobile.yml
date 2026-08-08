@@ -1,6 +1,9 @@
 name: Build adb-mobile iOS library
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       adb_mobile_ref:
@@ -56,4 +59,3 @@ jobs:
           name: adb-mobile-ios-artifact
           path: artifact
           if-no-files-found: warn
-
