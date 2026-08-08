@@ -1,0 +1,59 @@
+name: Build adb-mobile iOS library
+
+on:
+  workflow_dispatch:
+    inputs:
+      adb_mobile_ref:
+        description: adb-mobile git ref/tag/branch
+        required: true
+        default: adb_v31.0.3
+      ios_deployment_target:
+        description: iOS deployment target
+        required: true
+        default: "12.0"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout builder
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Clone adb-mobile
+        run: |
+          git clone --depth 1 --branch "${{ inputs.adb_mobile_ref }}" https://github.com/wsvn53/adb-mobile.git adb-mobile
+
+      - name: Inspect source tree
+        run: |
+          find adb-mobile -maxdepth 3 -type f | sort | sed -n '1,240p'
+
+      - name: Build iOS library
+        env:
+          IOS_DEPLOYMENT_TARGET: ${{ inputs.ios_deployment_target }}
+        run: |
+          bash scripts/build-adb-mobile-ios.sh
+
+      - name: Collect artifacts
+        if: always()
+        run: |
+          mkdir -p artifact
+          cp -R dist artifact/ 2>/dev/null || true
+          cp -R build artifact/ 2>/dev/null || true
+          find adb-mobile -name "*.a" -o -name "*.framework" -o -name "*.xcframework" -o -name "*.h" > artifact/found-files.txt || true
+          tar -czf artifact/source-tree-list.tar.gz artifact/found-files.txt
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adb-mobile-ios-artifact
+          path: artifact
+          if-no-files-found: warn
+
